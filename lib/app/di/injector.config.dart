@@ -65,6 +65,7 @@ import '../../features/notifications/cubit/notifications_cubit.dart' as _i840;
 import '../../features/notifications/data/app_alerts.dart' as _i504;
 import '../../features/notifications/data/notifications_store.dart' as _i1013;
 import '../../features/ping/data/host_resolver.dart' as _i371;
+import '../../features/ping/data/ping_gate.dart' as _i92;
 import '../../features/ping/data/ping_settings_store.dart' as _i384;
 import '../../features/ping/data/ping_target_resolver.dart' as _i142;
 import '../../features/ping/data/quic_probe_pinger.dart' as _i874;
@@ -413,13 +414,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i1048.RuBypassCubit>(
       () => _i1048.RuBypassCubit(store: gh<_i310.RuBypassStore>()),
     );
-    gh.lazySingleton<_i629.PingCubit>(
-      () => _i629.PingCubit(
-        gh<_i283.MeasurePingUseCase>(),
-        gh<_i142.PingTargetResolver>(),
-        gh<_i384.PingSettingsStore>(),
-      ),
-    );
     gh.lazySingleton<_i962.AppColors>(
       () => _i962.AppColors(themeCubit: gh<_i12.AppThemeCubit>()),
     );
@@ -538,6 +532,12 @@ extension GetItInjectableX on _i174.GetIt {
         talker: gh<_i207.Talker>(),
       ),
     );
+    gh.lazySingleton<_i92.PingGate>(
+      () => _i92.VpnPingGate(
+        gh<_i202.VpnServiceCubit>(),
+        gh<_i175.ConnectionModeCubit>(),
+      ),
+    );
     gh.lazySingleton<_i196.GeoUpdateService>(
       () => _i196.GeoUpdateService(
         gh<_i818.GeoCubit>(),
@@ -563,6 +563,14 @@ extension GetItInjectableX on _i174.GetIt {
         limitAlerter: gh<_i88.SubscriptionLimitAlerter>(),
         vpnServiceCubit: gh<_i202.VpnServiceCubit>(),
         talker: gh<_i207.Talker>(),
+      ),
+    );
+    gh.lazySingleton<_i629.PingCubit>(
+      () => _i629.PingCubit(
+        gh<_i283.MeasurePingUseCase>(),
+        gh<_i142.PingTargetResolver>(),
+        gh<_i384.PingSettingsStore>(),
+        gh<_i92.PingGate>(),
       ),
     );
     gh.lazySingleton<_i918.PingAutoRunner>(

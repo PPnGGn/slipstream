@@ -338,7 +338,9 @@ class WindowsVpnConnection implements VpnConnection {
     final connectedAt = _int(data['connectedAtEpochMs']);
     return VpnStatusMessage(
       status: status,
-      error: error is String && error.isNotEmpty ? error : null,
+      error: error is String && error.isNotEmpty
+          ? localizeCoreReason(_l10n(), error)
+          : null,
       connectedAtEpochMs: connectedAt != null && connectedAt > 0
           ? connectedAt
           : null,

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:slipstream/core/models/vpn_server/vpn_server.dart';
+import 'package:slipstream/features/ping/data/ping_gate.dart';
 import 'package:slipstream/features/ping/data/ping_settings_store.dart';
 import 'package:slipstream/features/ping/data/ping_target_resolver.dart';
 import 'package:slipstream/features/ping/domain/contracts/host_resolver.dart';
@@ -20,6 +21,12 @@ class _Targets extends Fake implements PingTargetResolver {
   @override
   PingTarget? resolve(VpnServer server) =>
       PingTarget(host: server.title, port: 443, probe: PingProbe.tcp);
+}
+
+/// Pings are always allowed (the phones).
+class _OpenGate implements PingGate {
+  @override
+  bool get allowed => true;
 }
 
 class _CountingResolver implements HostResolver {
@@ -85,6 +92,7 @@ void main() {
       MeasurePingUseCase(pinger, pinger, resolver),
       _Targets(),
       PingSettingsStore(await SharedPreferences.getInstance()),
+      _OpenGate(),
     );
   }
 

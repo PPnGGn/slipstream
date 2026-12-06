@@ -4,6 +4,7 @@ import 'dart:math' show min;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:slipstream/core/models/vpn_server/vpn_server.dart';
+import 'package:slipstream/features/ping/data/ping_gate.dart';
 import 'package:slipstream/features/ping/data/ping_settings_store.dart';
 import 'package:slipstream/features/ping/data/ping_target_resolver.dart';
 import 'package:slipstream/features/ping/domain/entities/ping_round_result.dart';
@@ -53,7 +54,7 @@ class PingViewState {
 /// nothing is left stuck as a pulsing placeholder.
 @lazySingleton
 class PingCubit extends Cubit<PingViewState> {
-  PingCubit(this._measure, this._resolver, this._settings)
+  PingCubit(this._measure, this._resolver, this._settings, this._gate)
     : super(
         PingViewState(
           displayMode: _settings.loadDisplayMode(),
@@ -71,6 +72,7 @@ class PingCubit extends Cubit<PingViewState> {
   final MeasurePingUseCase _measure;
   final PingTargetResolver _resolver;
   final PingSettingsStore _settings;
+  final PingGate _gate;
 
   var _lastRunId = 0;
   var _activeRuns = 0;
@@ -81,7 +83,11 @@ class PingCubit extends Cubit<PingViewState> {
   /// The single pipeline for every trigger; callers only differ in which
   /// server list they pass (spec: one method, param = ids).
   Future<void> runForServers(List<VpnServer> servers) async {
+    // No run at all while a ping would only measure our own tunnel (see
+    // PingGate): the numbers already on the screen stay.
+    if (!_gate.allowed) return;
     final runId = ++_lastRunId;
+    final before = state.entries;
 
     final targets = <MapEntry<VpnServer, PingTarget>>[];
     for (final server in servers) {
@@ -124,9 +130,11 @@ class PingCubit extends Cubit<PingViewState> {
       var index = start;
       while (index < queue.length) {
         if (isClosed) return;
+        // The tunnel came up since the run began: the rest would be false.
+        if (!_gate.allowed) return;
         final target = queue[index];
         if (_owners[target.key.id] == runId) {
-          await _runRound(runId, target, dnsCache);
+          await _runRound(runId, target, dnsCache, before);
         }
         index += workerCount;
       }
@@ -136,6 +144,18 @@ class PingCubit extends Cubit<PingViewState> {
       await Future.wait(List.generate(workerCount, worker));
     } finally {
       _activeRuns--;
+      // A server this run did not get to (or whose answer was dropped) must
+      // not stay a pulsing placeholder: back to what it showed before.
+      if (!isClosed) {
+        for (final t in targets) {
+          final entry = state.entries[t.key.id];
+          if (_owners[t.key.id] == runId &&
+              (entry?.status == PingRunStatus.queued ||
+                  entry?.status == PingRunStatus.measuring)) {
+            _restoreEntry(t.key.id, before);
+          }
+        }
+      }
       _owners.removeWhere((_, owner) => owner == runId);
     }
 
@@ -146,11 +166,17 @@ class PingCubit extends Cubit<PingViewState> {
     int runId,
     MapEntry<VpnServer, PingTarget> target,
     Map<String, Future<List<InternetAddress>>> dnsCache,
+    Map<String, PingEntry> before,
   ) async {
     final server = target.key;
     _patchEntry(runId, server.id, const PingEntry.measuring());
 
     final result = await _measure.measure(target.value, dnsCache: dnsCache);
+    // The tunnel came up while the probe was out: its answer is the tunnel's.
+    if (!_gate.allowed) {
+      if (_owners[server.id] == runId) _restoreEntry(server.id, before);
+      return;
+    }
     _patchEntry(
       runId,
       server.id,
@@ -164,6 +190,19 @@ class PingCubit extends Cubit<PingViewState> {
         failureReason: result.failureReason,
       ),
     );
+  }
+
+  /// Puts the entry of [serverId] back to what [before] had (or removes it).
+  void _restoreEntry(String serverId, Map<String, PingEntry> before) {
+    if (isClosed) return;
+    final entries = {...state.entries};
+    final earlier = before[serverId];
+    if (earlier == null) {
+      entries.remove(serverId);
+    } else {
+      entries[serverId] = earlier;
+    }
+    emit(state.copyWith(entries: entries));
   }
 
   void _patchEntry(int runId, String serverId, PingEntry entry) {

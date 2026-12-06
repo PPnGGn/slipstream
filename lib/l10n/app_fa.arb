@@ -522,6 +522,7 @@
   "windowsServiceOtherVersion": "نسخهٔ سرویس Slipstream با نسخهٔ برنامه فرق دارد. رایانه را راه‌اندازی مجدد کنید یا برنامه را دوباره نصب کنید.",
   "windowsBusy": "اتصال دیگری از قبل در حال اجراست. ابتدا قطع کنید.",
   "windowsProxyNotSet": "پروکسی ویندوز تنظیم نشد، بنابراین اتصال متوقف شد.",
+  "windowsTunnelStopped": "آداپتور تونل دیگر ترافیک را عبور نمی‌دهد، بنابراین اتصال بسته شد.",
 
   "connectionModeTitle": "حالت اتصال",
   "settingsConnectionModeSubtitle": "ترافیک این رایانه چگونه به VPN می‌رسد",

@@ -454,6 +454,28 @@ void main() {
       expect(events.statuses.single.error, 'wintun is missing');
     });
 
+    test('the core\'s words for a dead tunnel come out in the app language', () async {
+      for (final state in ['error', 'blocked']) {
+        events.statuses.clear();
+        service.emit('status', {
+          'state': state,
+          'error': 'the TUN device stopped delivering packets',
+        });
+        await tick();
+        expect(events.statuses.single.error, l10nEn.windowsTunnelStopped, reason: state);
+      }
+    });
+
+    test('so does the status that is asked for', () async {
+      service.answers['status'] = (_) => {
+        'apiVersion': 1,
+        'state': 'error',
+        'error': 'the packet source stopped delivering packets',
+      };
+      final status = await connection.getStatus();
+      expect(status.error, l10nEn.windowsTunnelStopped);
+    });
+
     test('log and traffic go to the app', () async {
       service.emit('log', {
         'level': 'info',
