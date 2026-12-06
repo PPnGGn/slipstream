@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:injectable/injectable.dart';
 import 'package:slipstream/core/models/vpn_server/vpn_server.dart';
 import 'package:slipstream/features/ping/data/real_delay_api.g.dart';
+import 'package:slipstream/features/ping/data/windows_real_delay.dart';
 import 'package:slipstream/features/ping/presentation/real_delay_entry.dart';
 import 'package:slipstream/features/vpn/data/vpn_repository.dart';
 import 'package:talker_flutter/talker_flutter.dart';
@@ -51,14 +52,16 @@ abstract interface class RealDelayClient {
 /// number is that of the connection the user would get.
 @LazySingleton(as: RealDelayClient)
 class PlatformRealDelayClient implements RealDelayClient {
-  PlatformRealDelayClient(this._repository, this._talker);
+  PlatformRealDelayClient(this._repository, this._talker, this._windows);
 
   final VpnRepository _repository;
   final Talker _talker;
+  final WindowsRealDelay _windows;
   final _api = RealDelayApi();
 
   @override
   Future<RealDelayOutcome> measure(VpnServer server) async {
+    if (Platform.isWindows) return _measureOnWindows(server);
     if (!Platform.isAndroid) {
       return const RealDelayOutcome.failed(RealDelayFailure.other);
     }
@@ -84,5 +87,19 @@ class PlatformRealDelayClient implements RealDelayClient {
     } on MissingPluginException {
       return const RealDelayOutcome.failed(RealDelayFailure.other);
     }
+  }
+
+  /// The same config through the same gates, timed by the Windows service.
+  Future<RealDelayOutcome> _measureOnWindows(VpnServer server) async {
+    final message = await _repository.buildConfigMessage(server);
+    final outcome = await _windows.measure(
+      configJson: message.configJson,
+      geoDir: message.geoAssetDir,
+    );
+    _talker.debug(
+      'Real delay of ${server.title}: '
+      '${outcome.latencyMs != null ? '${outcome.latencyMs} ms' : outcome.failure!.name}',
+    );
+    return outcome;
   }
 }

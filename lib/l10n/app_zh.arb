@@ -513,5 +513,28 @@
   "helpNotifTunnelLostWhat": "当 VPN 已连接而隧道失效、且 kill switch 关闭时显示通知，Slipstream 会关闭 VPN。通知带有“重新连接”按钮。开启 kill switch 时，会改为显示“流量已拦截”提醒。",
   "helpNotifTunnelLostWhy": "在 VPN 看起来仍已连接时失效的隧道不会转发任何流量，也不会给出任何迹象。该提醒会告诉你 VPN 已不再保护你，并让你一键重新连接。",
   "helpNotifNoteSystemTitle": "系统权限",
-  "helpNotifNoteSystemBody": "Android 13 及更高版本需要你授权应用显示通知。如果你拒绝了，请在系统设置中开启（本页的“打开设置”按钮）。"
+  "helpNotifNoteSystemBody": "Android 13 及更高版本需要你授权应用显示通知。如果你拒绝了，请在系统设置中开启（本页的“打开设置”按钮）。",
+
+  "windowsServiceNotRunning": "Slipstream 服务未运行。请重新安装应用，或在 Windows 服务列表中启动“Slipstream VPN Core”服务。",
+  "windowsServiceDenied": "Windows 不允许此账户访问 Slipstream 服务。请重新安装应用，或使用安装它的用户登录。",
+  "windowsServiceNoAnswer": "Slipstream 服务没有响应。请稍后再试。",
+  "windowsServiceLost": "与 Slipstream 服务的连接已断开。",
+  "windowsServiceOtherVersion": "Slipstream 服务与应用版本不一致。请重启电脑或重新安装应用。",
+  "windowsBusy": "已有另一个连接在运行。请先断开。",
+  "windowsProxyNotSet": "无法设置 Windows 代理，因此连接已停止。",
+
+  "connectionModeTitle": "连接模式",
+  "settingsConnectionModeSubtitle": "这台电脑的流量如何进入 VPN",
+  "connectionModeHeader": "流量传输方式",
+  "connectionModeTun": "隧道",
+  "connectionModeTunHint": "虚拟网卡接管这台电脑的所有流量，无论是哪个程序。由 Slipstream 服务完成，因此不会弹出管理员权限提示。",
+  "connectionModeProxy": "系统代理",
+  "connectionModeProxyHint": "不使用网卡：只有遵循 Windows 代理设置的程序才会走 VPN。Kill switch 和 IPv6 不适用。",
+
+  "trayOpen": "打开 Slipstream",
+  "trayConnect": "连接",
+  "trayDisconnect": "断开",
+  "trayDisconnecting": "正在断开…",
+  "trayQuit": "退出",
+  "trayNoServer": "请先在应用中选择服务器"
 }

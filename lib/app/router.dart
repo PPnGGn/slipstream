@@ -4,6 +4,7 @@ import 'package:slipstream/app/app_route.dart';
 import 'package:slipstream/features/appearance/ui/appearance_page.dart';
 import 'package:slipstream/features/qr/ui/qr_scan_page.dart';
 import 'package:slipstream/features/settings/ui/backup_page.dart';
+import 'package:slipstream/features/settings/ui/connection_mode_page.dart';
 import 'package:slipstream/features/settings/ui/dns_page.dart';
 import 'package:slipstream/features/settings/ui/notifications_page.dart';
 import 'package:slipstream/features/settings/ui/ping_settings_page.dart';
@@ -58,6 +59,11 @@ final GoRouter appRouter = GoRouter(
         appRoute(
           path: 'security',
           builder: (context, state) => const SecurityPage(),
+        ),
+        // Windows only: the tunnel or the system proxy.
+        appRoute(
+          path: 'connection-mode',
+          builder: (context, state) => const ConnectionModePage(),
         ),
         appRoute(path: 'dns', builder: (context, state) => const DnsPage()),
         appRoute(

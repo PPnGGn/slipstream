@@ -32,6 +32,13 @@ dependencies:
   qr_flutter: ^4.1.0
   share_plus: ^13.3.1
   image_picker: ^1.2.4
+  # Windows only: the named pipe to the service, the registry, the proxy
+  # settings (dart:ffi bindings in lib/core/platform/windows/).
+  ffi: ^2.1.0
+  # The last versions that need only Dart 3.12: CI builds the Android release
+  # with Flutter 3.44.8, and 0.6+/0.7+ ask for a newer Dart.
+  window_manager: ^0.5.2
+  tray_manager: ^0.5.3
 
 dev_dependencies:
   flutter_test:
@@ -54,6 +61,8 @@ flutter:
   generate: true
   assets:
     - assets/svg/
+    # Windows tray icons (off, busy, on, error), see desktop_shell.
+    - assets/tray/
     - shorebird.yaml
   fonts:
     - family: Oswald

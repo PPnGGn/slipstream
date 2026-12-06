@@ -13,6 +13,10 @@ import 'package:slipstream/core/ui/widgets/page_header.dart';
 import 'package:slipstream/features/appearance/cubit/home_layout_cubit.dart';
 import 'package:slipstream/features/appearance/data/home_layout.dart';
 import 'package:slipstream/features/appearance/ui/appearance_labels.dart';
+import 'package:slipstream/features/connection_mode/cubit/connection_mode_cubit.dart';
+import 'package:slipstream/features/connection_mode/data/connection_mode_support.dart';
+import 'package:slipstream/features/connection_mode/ui/connection_mode_labels.dart';
+import 'package:slipstream/features/vpn/data/windows/windows_launch_settings.dart';
 import 'package:slipstream/features/dns/cubit/dns_cubit.dart';
 import 'package:slipstream/features/dns/data/dns_settings.dart';
 import 'package:slipstream/features/dns/ui/dns_labels.dart';
@@ -169,6 +173,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                       .setEnabled(enabled: value),
                                 ),
                               ),
+                            if (isConnectionModeSupported(defaultTargetPlatform))
+                              const _ConnectionModeRow(),
                             const _RoutingRow(),
                             BlocBuilder<PingCubit, PingViewState>(
                               bloc: getIt<PingCubit>(),
@@ -339,6 +345,27 @@ class _NotificationsRow extends StatelessWidget {
           showChevron: true,
           onTap: () => context.push('/settings/notifications'),
         ),
+      ),
+    );
+  }
+}
+
+/// Windows: the tunnel or the system proxy, shown as the value of the row.
+class _ConnectionModeRow extends StatelessWidget {
+  const _ConnectionModeRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ConnectionModeCubit, WindowsConnectionMode>(
+      bloc: getIt<ConnectionModeCubit>(),
+      builder: (context, mode) => SettingsRow(
+        iconPath: AppAssets.server,
+        hue: TileHue.blue,
+        title: context.l10n.connectionModeTitle,
+        subtitle: context.l10n.settingsConnectionModeSubtitle,
+        value: connectionModeLabel(context.l10n, mode),
+        showChevron: true,
+        onTap: () => context.push('/settings/connection-mode'),
       ),
     );
   }

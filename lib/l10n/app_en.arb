@@ -719,5 +719,37 @@
   "helpNotifTunnelLostWhat": "Shows a notification when the tunnel dies under a connected VPN and the kill switch is off, so Slipstream closes the VPN. It has a Reconnect button. With the kill switch on, you get the \"Traffic is blocked\" alert instead.",
   "helpNotifTunnelLostWhy": "A tunnel that died while the VPN still looks connected carries no traffic and gives no sign. The alert tells you the VPN is no longer protecting you and lets you reconnect in one tap.",
   "helpNotifNoteSystemTitle": "System permission",
-  "helpNotifNoteSystemBody": "On Android 13 and newer the app needs your permission to show notifications. If you refused, turn it on in the system settings (the Open settings button on this page)."
+  "helpNotifNoteSystemBody": "On Android 13 and newer the app needs your permission to show notifications. If you refused, turn it on in the system settings (the Open settings button on this page).",
+
+  "windowsServiceNotRunning": "The Slipstream service is not running. Reinstall the app, or start the “Slipstream VPN Core” service in Windows Services.",
+  "@windowsServiceNotRunning": {
+    "description": "Windows: the pipe to the service does not exist (not installed or not started). Shown as the reason of a failed connect"
+  },
+  "windowsServiceDenied": "Windows does not let this account talk to the Slipstream service. Reinstall the app, or sign in as the user who installed it.",
+  "windowsServiceNoAnswer": "The Slipstream service did not answer. Try again in a moment.",
+  "windowsServiceLost": "The connection to the Slipstream service was lost.",
+  "windowsServiceOtherVersion": "The Slipstream service is a different version than the app. Restart the computer or reinstall the app.",
+  "windowsBusy": "Another connection is already running. Disconnect first.",
+  "windowsProxyNotSet": "Could not set the Windows proxy, so the connection was stopped.",
+
+  "connectionModeTitle": "Connection mode",
+  "@connectionModeTitle": {
+    "description": "Windows: settings row and page title for how the PC's traffic reaches the VPN"
+  },
+  "settingsConnectionModeSubtitle": "How the traffic of this PC reaches the VPN",
+  "connectionModeHeader": "Carry the traffic by",
+  "connectionModeTun": "Tunnel",
+  "connectionModeTunHint": "A virtual adapter takes all the traffic of this PC, whatever the program. The Slipstream service does it, so no administrator prompt.",
+  "connectionModeProxy": "System proxy",
+  "connectionModeProxyHint": "No adapter: only programs that follow the Windows proxy settings go through the VPN. Kill switch and IPv6 do not apply.",
+
+  "trayOpen": "Open Slipstream",
+  "@trayOpen": {
+    "description": "Windows tray menu: show the window"
+  },
+  "trayConnect": "Connect",
+  "trayDisconnect": "Disconnect",
+  "trayDisconnecting": "Disconnecting…",
+  "trayQuit": "Quit",
+  "trayNoServer": "Pick a server in the app first"
 }

@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:slipstream/app/app.dart';
 import 'package:slipstream/app/di/injector.dart';
+import 'package:slipstream/core/platform/windows/single_instance.dart';
+import 'package:slipstream/features/desktop_shell/presentation/desktop_shell_runner.dart';
 import 'package:slipstream/features/auto_connect/presentation/auto_connect_runner.dart';
 import 'package:slipstream/features/launch_sync/presentation/launch_sync_runner.dart';
 import 'package:slipstream/features/geo/data/geo_update_service.dart';
@@ -13,8 +16,21 @@ import 'package:slipstream/features/subscriptions/cubit/subscription_auto_update
 import 'package:slipstream/features/subscriptions/data/auto_update/subscription_sync_job.dart';
 import 'package:slipstream/features/subscriptions/data/auto_update/sync_api.g.dart';
 
+/// The title of the Windows window. The native runner gives the window the
+/// same one (windows/runner/main.cpp): a second start finds the first by it.
+const _windowTitle = 'Slipstream VPN';
+
+/// Windows: the app sits in the tray, so a second start brings the first
+/// window up instead of making a second one.
+bool _isFirstWindowsInstance() {
+  if (SingleInstance.claim(r'Local\SlipstreamVpnApp') != null) return true;
+  activateWindow(_windowTitle);
+  return false;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows && !_isFirstWindowsInstance()) exit(0);
   await configureDependencies();
   getIt<GeoUpdateService>().init();
   getIt<PingAutoRunner>().init();
@@ -27,6 +43,11 @@ Future<void> main() async {
   // Keeps the tile's saved launch in step with the settings (Android). Same
   // reason not to await: it waits for the subscriptions and the VPN status.
   unawaited(getIt<LaunchSyncRunner>().init());
+  // Windows: the window options and the tray (the close button hides the
+  // window to the tray).
+  if (Platform.isWindows) {
+    await getIt<DesktopShellRunner>().init(title: _windowTitle);
+  }
   runApp(const MainApp());
 }
 

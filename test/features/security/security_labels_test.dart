@@ -7,10 +7,10 @@ import '../../helpers/l10n.dart';
 
 void main() {
   group('isSecuritySupported', () {
-    test('is Android only', () {
+    test('is for Android and Windows (the service has a tunnel and a firewall)', () {
       expect(isSecuritySupported(TargetPlatform.android), isTrue);
+      expect(isSecuritySupported(TargetPlatform.windows), isTrue);
       expect(isSecuritySupported(TargetPlatform.iOS), isFalse);
-      expect(isSecuritySupported(TargetPlatform.windows), isFalse);
       expect(isSecuritySupported(TargetPlatform.macOS), isFalse);
     });
   });

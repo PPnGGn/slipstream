@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:slipstream/app/app_assets.dart';
+import 'package:slipstream/features/connection_mode/cubit/connection_mode_cubit.dart';
+import 'package:slipstream/features/connection_mode/ui/connection_mode_labels.dart';
+import 'package:slipstream/features/vpn/data/windows/windows_launch_settings.dart';
 import 'package:slipstream/app/di/injector.dart';
 import 'package:slipstream/core/service/vpn_service/vpn_service_cubit.dart';
 import 'package:slipstream/core/theme/app_colors.dart' show TileHue;
@@ -48,43 +52,51 @@ class _SecurityPageState extends State<SecurityPage> {
               child: ListView(
                 padding: const .fromLTRB(20, 6, 20, 28),
                 children: [
-                  SettingsGroup(
-                    children: [
-                      BlocBuilder<KillSwitchCubit, bool>(
-                        bloc: _killSwitch,
-                        builder: (context, enabled) => SettingsRow(
-                          iconPath: AppAssets.kill,
-                          hue: TileHue.red,
-                          title: 'Kill switch',
-                          subtitle: killSwitchSubtitle(
-                            context.l10n,
-                            enabled: enabled,
-                          ),
-                          switchValue: enabled,
-                          onSwitch: (value) {
-                            _killSwitch.setEnabled(enabled: value);
-                            notifyIfTunnelActive(context.l10n, _vpn);
-                          },
-                        ),
-                      ),
-                      BlocBuilder<Ipv6Cubit, bool>(
-                        bloc: _ipv6,
-                        builder: (context, enabled) => SettingsRow(
-                          iconPath: AppAssets.ipv6,
-                          hue: TileHue.blue,
-                          title: 'IPv6',
-                          subtitle: ipv6Subtitle(
-                            context.l10n,
-                            enabled: enabled,
-                          ),
-                          switchValue: enabled,
-                          onSwitch: (value) {
-                            _ipv6.setEnabled(enabled: value);
-                            notifyIfTunnelActive(context.l10n, _vpn);
-                          },
-                        ),
-                      ),
-                    ],
+                  // On Windows these two are switches of the tunnel: in the
+                  // system proxy mode they would do nothing.
+                  BlocBuilder<ConnectionModeCubit, WindowsConnectionMode>(
+                    bloc: getIt<ConnectionModeCubit>(),
+                    builder: (context, mode) =>
+                        tunnelSwitchesApply(defaultTargetPlatform, mode)
+                        ? SettingsGroup(
+                            children: [
+                              BlocBuilder<KillSwitchCubit, bool>(
+                                bloc: _killSwitch,
+                                builder: (context, enabled) => SettingsRow(
+                                  iconPath: AppAssets.kill,
+                                  hue: TileHue.red,
+                                  title: 'Kill switch',
+                                  subtitle: killSwitchSubtitle(
+                                    context.l10n,
+                                    enabled: enabled,
+                                  ),
+                                  switchValue: enabled,
+                                  onSwitch: (value) {
+                                    _killSwitch.setEnabled(enabled: value);
+                                    notifyIfTunnelActive(context.l10n, _vpn);
+                                  },
+                                ),
+                              ),
+                              BlocBuilder<Ipv6Cubit, bool>(
+                                bloc: _ipv6,
+                                builder: (context, enabled) => SettingsRow(
+                                  iconPath: AppAssets.ipv6,
+                                  hue: TileHue.blue,
+                                  title: 'IPv6',
+                                  subtitle: ipv6Subtitle(
+                                    context.l10n,
+                                    enabled: enabled,
+                                  ),
+                                  switchValue: enabled,
+                                  onSwitch: (value) {
+                                    _ipv6.setEnabled(enabled: value);
+                                    notifyIfTunnelActive(context.l10n, _vpn);
+                                  },
+                                ),
+                              ),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
                   ),
                   SectionHeader(context.l10n.obfuscationHeader),
                   SettingsGroup(
