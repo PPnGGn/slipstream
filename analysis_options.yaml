@@ -8,4 +8,5 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    - windows/**
 include: package:flutter_lints/flutter.yaml
