@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' as io;
 import 'dart:ui' show Size;
 
 import 'package:window_manager/window_manager.dart';
@@ -6,9 +7,13 @@ import 'package:slipstream/features/desktop_shell/presentation/desktop_shell.dar
 
 /// The window through the `window_manager` plugin. Only translates.
 class WindowManagerPort with WindowListener implements WindowPort {
-  WindowManagerPort() {
+  /// [endProcess] is `dart:io`'s `exit`; only the tests pass their own.
+  WindowManagerPort({void Function(int code)? endProcess})
+    : _endProcess = endProcess ?? io.exit {
     windowManager.addListener(this);
   }
+
+  final void Function(int code) _endProcess;
 
   final _closeRequests = StreamController<void>.broadcast();
 
@@ -44,11 +49,16 @@ class WindowManagerPort with WindowListener implements WindowPort {
   @override
   Future<void> hide() => windowManager.hide();
 
+  /// Ends the process, without closing the window first. `windowManager.destroy()`
+  /// crashed the app on every Quit (an access violation inside the engine while
+  /// the window was torn down, on Flutter 3.44.8 and 3.50.2 alike). By now there
+  /// is nothing left to tear down in order: the shell has disconnected the VPN
+  /// (which puts the Windows proxy back) and taken the tray icon away, and the
+  /// system frees the window with the process.
   @override
   Future<void> exit() async {
     windowManager.removeListener(this);
-    await windowManager.setPreventClose(false);
-    await windowManager.destroy();
+    _endProcess(0);
   }
 
   @override
