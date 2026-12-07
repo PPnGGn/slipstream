@@ -125,6 +125,9 @@ void main() {
   late FakeProxy proxy;
   late RecordingEvents events;
   late WindowsVpnConnection connection;
+  var guardHeld = false;
+  var releaseOk = true;
+  var releases = 0;
 
   setUp(() {
     timeline.clear();
@@ -132,12 +135,22 @@ void main() {
     settings = FakeSettings();
     proxy = FakeProxy();
     events = RecordingEvents();
+    guardHeld = false;
+    releaseOk = true;
+    releases = 0;
     connection = WindowsVpnConnection(
       service: service,
       events: events,
       settings: settings,
       systemProxy: proxy,
       l10n: () => l10nEn,
+      guardHeld: () => guardHeld,
+      releaseGuard: () async {
+        releases++;
+        if (!releaseOk) return false;
+        guardHeld = false;
+        return true;
+      },
     );
   });
 
@@ -178,10 +191,10 @@ void main() {
       expect(proxy.log, isEmpty, reason: 'a tunnel needs no system proxy');
     });
 
-    test('absent switches are off', () async {
+    test('absent killSwitch is omitted so the service defaults it on in TUN', () async {
       await connection.start(config());
       final start = service.calls.firstWhere((c) => c.method == 'start');
-      expect(start.params['killSwitch'], false);
+      expect(start.params.containsKey('killSwitch'), isFalse);
       expect(start.params['ipv6'], false);
       expect(start.params['hijackDns'], false);
     });
@@ -338,7 +351,7 @@ void main() {
       expect(timeline.take(2), ['restore', 'call:stop']);
     });
 
-    test('with the service gone it is done: nothing is left to stop', () async {
+    test('with the service gone and no persistent guard it emits disconnected', () async {
       service.answers['stop'] = (_) => throw const ServiceUnavailable(
         PipeFailure.notFound,
         'gone',
@@ -346,6 +359,65 @@ void main() {
       final result = await connection.stop();
       expect(result.successful, isTrue);
       expect(proxy.log, ['restore']);
+      expect(events.statuses.last.status, VpnStatus.disconnected);
+    });
+
+    test('with the service gone under the guard the stop releases it', () async {
+      service.statusState = 'connected';
+      service.answers['status'] = (_) => {
+        'apiVersion': 1,
+        'state': 'connected',
+        'mode': 'tun',
+        'killSwitch': true,
+      };
+      await connection.start(config(killSwitch: true));
+      guardHeld = true;
+      events.statuses.clear();
+
+      service.answers['stop'] = (_) => throw const ServiceUnavailable(
+        PipeFailure.notFound,
+        'gone',
+      );
+      final result = await connection.stop();
+      expect(result.successful, isTrue);
+      expect(releases, 1);
+      expect(guardHeld, isFalse);
+      expect(events.statuses.last.status, VpnStatus.disconnected);
+    });
+
+    test('a refused release stays blocked with the app\'s own text', () async {
+      service.statusState = 'connected';
+      service.answers['status'] = (_) => {
+        'apiVersion': 1,
+        'state': 'connected',
+        'mode': 'tun',
+        'killSwitch': true,
+      };
+      await connection.start(config(killSwitch: true));
+      guardHeld = true;
+      releaseOk = false;
+      events.statuses.clear();
+
+      service.answers['stop'] = (_) => throw const ServiceUnavailable(
+        PipeFailure.notFound,
+        'gone',
+      );
+      final result = await connection.stop();
+      expect(result.successful, isFalse);
+      expect(result.error, l10nEn.windowsGuardReleaseFailed);
+      expect(events.statuses, isEmpty);
+    });
+
+    test('a guard on disk is enough to stop the app from claiming stopped', () async {
+      guardHeld = true;
+      service.answers['stop'] = (_) => throw const ServiceUnavailable(
+        PipeFailure.notFound,
+        'gone',
+      );
+      final result = await connection.stop();
+      expect(result.successful, isTrue);
+      expect(releases, 1);
+      expect(events.statuses.last.status, VpnStatus.disconnected);
     });
 
     test('a refusal of the service is an error', () async {
@@ -418,6 +490,17 @@ void main() {
       expect((await connection.getStatus()).status, VpnStatus.disconnected);
     });
 
+    test('a service gone under the guard is blocked, not idle', () async {
+      guardHeld = true;
+      service.answers['status'] = (_) => throw const ServiceUnavailable(
+        PipeFailure.notFound,
+        'gone',
+      );
+      final status = await connection.getStatus();
+      expect(status.status, VpnStatus.blocked);
+      expect(status.error, l10nEn.statusBlockedService);
+    });
+
     test('a service of another protocol version is an error', () async {
       service.answers['status'] = (_) => {'apiVersion': 7, 'state': 'disconnected'};
       final status = await connection.getStatus();
@@ -474,6 +557,21 @@ void main() {
       };
       final status = await connection.getStatus();
       expect(status.error, l10nEn.windowsTunnelStopped);
+    });
+
+    test('a lost pipe under the guard says blocked, not failed', () async {
+      service.emit('status', {
+        'state': 'connected',
+        'mode': 'tun',
+        'killSwitch': true,
+      });
+      await tick();
+      events.statuses.clear();
+      guardHeld = true;
+      service.lose();
+      await tick();
+      expect(events.statuses.single.status, VpnStatus.blocked);
+      expect(events.statuses.single.error, l10nEn.windowsServiceLost);
     });
 
     test('log and traffic go to the app', () async {
@@ -533,7 +631,7 @@ void main() {
       expect(proxy.log, isEmpty);
     });
 
-    test('losing the service while connected is an error and frees the proxy', () async {
+    test('losing the service while connected without kill switch is an error and frees the proxy', () async {
       service.emit('status', {'state': 'connected'});
       await tick();
       events.statuses.clear();
@@ -544,6 +642,22 @@ void main() {
       expect(events.statuses.single.status, VpnStatus.error);
       expect(events.statuses.single.error, l10nEn.windowsServiceLost);
       expect(proxy.log, ['restore']);
+    });
+
+    test('losing the service under a protected TUN session reports blocked while the WFP guard holds traffic', () async {
+      service.emit('status', {
+        'state': 'connected',
+        'mode': 'tun',
+        'killSwitch': true,
+      });
+      await tick();
+      events.statuses.clear();
+
+      service.lose();
+      await tick();
+
+      expect(events.statuses.single.status, VpnStatus.blocked);
+      expect(events.statuses.single.error, l10nEn.windowsServiceLost);
     });
 
     test('losing the service while disconnected says nothing', () async {

@@ -80,10 +80,14 @@ class ConnectionStatusView {
         server: server,
         compactLabel: l10n.statusCompactFailed,
       ),
-      blocked: (_) => ConnectionStatusView(
+      blocked: (reason) => ConnectionStatusView(
         phase: ConnectionPhase.error,
         title: l10n.statusBlockedTitle,
-        subtitle: l10n.statusBlockedSubtitle,
+        // The service is gone and its guard holds the traffic: the ring runs
+        // the emergency release, and the line says so instead of "turn off".
+        subtitle: reason == l10n.statusBlockedService
+            ? reason
+            : l10n.statusBlockedSubtitle,
         server: server,
         compactLabel: l10n.statusCompactBlocked,
       ),

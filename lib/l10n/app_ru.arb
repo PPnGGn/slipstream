@@ -19,6 +19,8 @@
   "statusFailedTitle": "Не удалось подключиться",
   "statusBlockedTitle": "Трафик заблокирован",
   "statusBlockedSubtitle": "Kill switch · нажмите на кольцо, чтобы отключить",
+  "statusBlockedService": "Служба не отвечает · нажмите на кольцо, чтобы разблокировать",
+  "windowsGuardReleaseFailed": "Не удалось разблокировать трафик. Запустите «slipstream-service.exe release» от администратора.",
   "statusCompactOff": "выкл",
   "statusCompactConnecting": "подключение…",
   "statusCompactDisconnecting": "отключение…",

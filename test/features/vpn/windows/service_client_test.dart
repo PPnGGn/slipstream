@@ -57,6 +57,25 @@ void main() {
       expect(channel.closed, isTrue);
     });
 
+    test('a connection refusal with null id becomes a ServiceException', () async {
+      final channel = FakePipeChannel()
+        ..autoReply(
+          (_) =>
+              '{"id":null,"error":{"code":"forbidden","message":"wrong session"}}',
+        );
+      connector.channels.add(channel);
+
+      await expectLater(
+        client.call('status'),
+        throwsA(
+          isA<ServiceException>()
+              .having((e) => e.code, 'code', 'forbidden')
+              .having((e) => e.message, 'message', 'wrong session'),
+        ),
+      );
+      expect(channel.closed, isTrue);
+    });
+
     test('an answer for another request is skipped', () async {
       final channel = FakePipeChannel()
         ..autoReply(

@@ -19,6 +19,8 @@
   "statusFailedTitle": "اتصال ناموفق بود",
   "statusBlockedTitle": "ترافیک مسدود شد",
   "statusBlockedSubtitle": "Kill switch · برای خاموش کردن روی حلقه بزنید",
+  "statusBlockedService": "سرویس پاسخ نمی‌دهد · برای رفع مسدودی روی حلقه بزنید",
+  "windowsGuardReleaseFailed": "رفع مسدودی ترافیک ممکن نشد. «slipstream-service.exe release» را با دسترسی مدیر اجرا کنید.",
   "statusCompactOff": "خاموش",
   "statusCompactConnecting": "در حال اتصال…",
   "statusCompactDisconnecting": "در حال قطع…",

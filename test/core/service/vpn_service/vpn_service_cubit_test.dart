@@ -39,10 +39,12 @@ class _FakeRepository extends Fake implements VpnRepository {
     return const Success(null);
   }
 
+  Result<void> stopResult = const Success(null);
+
   @override
   Future<Result<void>> stop() async {
     stopCalls++;
-    return const Success(null);
+    return stopResult;
   }
 }
 
@@ -221,6 +223,15 @@ void main() {
       await native(VpnStatus.disconnected);
 
       expect(cubit.state, const VpnState.disconnected());
+    });
+
+    test('a stop failure while blocked stays blocked so the user can retry releasing the guard', () async {
+      await native(VpnStatus.blocked, error: 'Connection lost');
+      repository.stopResult = const Failure('Service is restarting');
+
+      await cubit.disconnect();
+
+      expect(cubit.state, const VpnState.blocked('Service is restarting'));
     });
 
     test('a working tunnel after blocked is connected', () async {

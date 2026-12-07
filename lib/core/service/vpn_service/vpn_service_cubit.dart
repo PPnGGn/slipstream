@@ -141,6 +141,7 @@ class VpnServiceCubit extends Cubit<VpnState> {
       _talker.debug('Cubit: disconnect ignored, state: $state');
       return;
     }
+    final wasBlocked = state is _Blocked;
 
     _talker.debug('Cubit: disconnecting VPN');
     _connectTimer?.cancel();
@@ -150,7 +151,7 @@ class VpnServiceCubit extends Cubit<VpnState> {
     if (result case Failure(:final message)) {
       _talker.error('Cubit: disconnect failed -> $message');
       _pendingServer = null;
-      emit(VpnState.error(message));
+      emit(wasBlocked ? VpnState.blocked(message) : VpnState.error(message));
     }
   }
 
@@ -225,6 +226,7 @@ class VpnServiceCubit extends Cubit<VpnState> {
         _blockedReasonBeforeConnect = null;
         _pendingServer = null;
         _connectedAt = null;
+        _currentServer ??= _sessionStore.load();
         emit(VpnState.blocked(message.error ?? 'Connection lost'));
     }
   }

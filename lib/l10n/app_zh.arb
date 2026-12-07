@@ -19,6 +19,8 @@
   "statusFailedTitle": "连接失败",
   "statusBlockedTitle": "流量已拦截",
   "statusBlockedSubtitle": "Kill switch · 点击圆环关闭",
+  "statusBlockedService": "服务无响应 · 点击圆环解除拦截",
+  "windowsGuardReleaseFailed": "无法解除流量拦截。请以管理员身份运行“slipstream-service.exe release”。",
   "statusCompactOff": "关闭",
   "statusCompactConnecting": "连接中…",
   "statusCompactDisconnecting": "断开中…",

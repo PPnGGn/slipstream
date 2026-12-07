@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:slipstream/features/vpn/data/vpn_api.g.dart';
+import 'package:slipstream/features/vpn/data/windows/service_protocol.dart';
 import 'package:slipstream/features/vpn/data/windows/windows_errors.dart';
 
 import '../../../helpers/l10n.dart';
@@ -52,6 +53,18 @@ void main() {
         ),
       );
       expect(message.error, l10nRu.windowsTunnelStopped);
+    });
+  });
+
+  group('serviceErrorText', () {
+    test('maps forbidden from consoleUserOnly to localized access-denied text', () {
+      expect(
+        serviceErrorText(
+          l10nRu,
+          const ServiceException('forbidden', 'session mismatch'),
+        ),
+        l10nRu.windowsServiceDenied,
+      );
     });
   });
 }

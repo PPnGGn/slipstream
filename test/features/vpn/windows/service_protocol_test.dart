@@ -46,6 +46,24 @@ void main() {
       expect(msg.error?.message, 'a session');
     });
 
+    test('a connection-level error with null or omitted id', () {
+      final nullId =
+          parseMessage(
+                '{"id":null,"error":{"code":"forbidden","message":"not console"}}',
+              )
+              as ServiceResponse;
+      expect(nullId.id, isNull);
+      expect(nullId.error?.code, 'forbidden');
+
+      final noId =
+          parseMessage(
+                '{"error":{"code":"too_large","message":"over 16 MB"}}',
+              )
+              as ServiceResponse;
+      expect(noId.id, isNull);
+      expect(noId.error?.code, 'too_large');
+    });
+
     test('an answer with an empty result', () {
       final msg = parseMessage('{"id":4,"result":{}}') as ServiceResponse;
       expect(msg.result, <String, Object?>{});

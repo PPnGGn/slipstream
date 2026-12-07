@@ -71,8 +71,9 @@ ServiceMessage parseMessage(String line) {
     );
   }
 
-  if (value.containsKey('id') &&
-      (value.containsKey('result') || value.containsKey('error'))) {
+  if ((value.containsKey('id') &&
+          (value.containsKey('result') || value.containsKey('error'))) ||
+      value.containsKey('error')) {
     final error = value['error'];
     return ServiceResponse(
       id: value['id'],

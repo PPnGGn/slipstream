@@ -70,6 +70,10 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 [CustomMessages]
 english.ServiceInstallFailed=The Slipstream service could not be installed. Connecting will not work until it is: run "slipstream-service.exe install" as administrator from the program folder.
 english.ServiceStartFailed=The Slipstream service was installed but did not start. It starts with Windows; restart the computer or start "Slipstream VPN Core" in Windows Services.
+english.UnblockName=Unblock the internet (Slipstream)
+english.UnblockComment=Removes the kill switch block left by a stopped Slipstream service
+russian.UnblockName=Разблокировать интернет (Slipstream)
+russian.UnblockComment=Снимает блокировку kill switch, оставшуюся от остановленной службы Slipstream
 russian.ServiceInstallFailed=Не удалось установить службу Slipstream. Подключение не заработает, пока её нет: запустите от имени администратора «slipstream-service.exe install» из папки программы.
 russian.ServiceStartFailed=Служба Slipstream установлена, но не запустилась. Она стартует вместе с Windows: перезагрузите компьютер или запустите «Slipstream VPN Core» в списке служб Windows.
 
@@ -83,6 +87,7 @@ Source: "{#WintunDll}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Slipstream VPN"; Filename: "{app}\{#AppExe}"
+Name: "{autoprograms}\{cm:UnblockName}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""Start-Process -FilePath '{app}\slipstream-service.exe' -ArgumentList release -Verb RunAs"""; Comment: "{cm:UnblockComment}"
 Name: "{autodesktop}\Slipstream VPN"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]

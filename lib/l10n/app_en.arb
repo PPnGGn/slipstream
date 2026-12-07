@@ -28,6 +28,8 @@
   "statusFailedTitle": "Connection failed",
   "statusBlockedTitle": "Traffic blocked",
   "statusBlockedSubtitle": "Kill switch · tap the ring to turn off",
+  "statusBlockedService": "Service is not answering · tap the ring to unblock",
+  "windowsGuardReleaseFailed": "Could not unblock the traffic. Run \"slipstream-service.exe release\" as administrator.",
   "statusCompactOff": "off",
   "statusCompactConnecting": "connecting…",
   "statusCompactDisconnecting": "disconnecting…",

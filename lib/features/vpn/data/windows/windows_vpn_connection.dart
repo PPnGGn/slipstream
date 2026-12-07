@@ -8,6 +8,7 @@ import 'package:slipstream/features/vpn/data/windows/service_protocol.dart';
 import 'package:slipstream/features/vpn/data/windows/system_proxy.dart';
 import 'package:slipstream/features/vpn/data/windows/windows_errors.dart';
 import 'package:slipstream/features/vpn/data/windows/windows_geo_importer.dart';
+import 'package:slipstream/features/vpn/data/windows/windows_guard.dart';
 import 'package:slipstream/features/vpn/data/windows/windows_launch_settings.dart';
 import 'package:slipstream/l10n/gen/app_localizations.dart';
 
@@ -30,12 +31,16 @@ class WindowsVpnConnection implements VpnConnection {
     required SystemProxy systemProxy,
     required AppLocalizations Function() l10n,
     WindowsGeoImporter? geoImporter,
+    bool Function()? guardHeld,
+    Future<bool> Function()? releaseGuard,
   }) : _service = service,
        _events = events,
        _settings = settings,
        _proxy = systemProxy,
        _l10n = l10n,
-       _geo = geoImporter ?? WindowsGeoImporter(service);
+       _geo = geoImporter ?? WindowsGeoImporter(service),
+       _guardHeld = guardHeld ?? windowsGuardHeld,
+       _releaseGuard = releaseGuard ?? releaseWindowsGuard;
 
   final ServiceApi _service;
   final VpnEventReceiver _events;
@@ -44,11 +49,23 @@ class WindowsVpnConnection implements VpnConnection {
   final AppLocalizations Function() _l10n;
   final WindowsGeoImporter _geo;
 
+  /// Whether the persistent guard of a session is in the kernel (see
+  /// [windowsGuardHeld]); tests replace it.
+  final bool Function() _guardHeld;
+
+  /// Takes the guard down (see [releaseWindowsGuard]); tests replace it.
+  final Future<bool> Function() _releaseGuard;
+
   ServiceWatching? _watching;
   StreamSubscription<WatchEvent>? _subscription;
 
   /// The last state the service reported: what a lost connection interrupts.
   VpnStatus _lastStatus = VpnStatus.disconnected;
+
+  /// Whether a TUN session with the persistent WFP kill-switch guard is
+  /// currently active on the machine. When true, a crashed or killed service
+  /// leaves traffic blocked in the kernel rather than open.
+  bool _killSwitchHeld = false;
 
   // The two fields of the Pigeon class: this one has no channel. The names are
   // Pigeon's.
@@ -89,7 +106,7 @@ class WindowsVpnConnection implements VpnConnection {
         params: {
           'configJson': config.configJson,
           'mode': mode.wire,
-          'killSwitch': config.killSwitch ?? false,
+          if (config.killSwitch != null) 'killSwitch': config.killSwitch,
           'ipv6': config.ipv6 ?? false,
           'lanBypass': bypassLan,
           'hijackDns': config.hijackDns ?? false,
@@ -99,6 +116,7 @@ class WindowsVpnConnection implements VpnConnection {
       );
 
       if (mode == WindowsConnectionMode.systemProxy) {
+        _killSwitchHeld = false;
         final address = result['listenAddr'];
         try {
           if (address is! String || address.isEmpty) {
@@ -113,6 +131,8 @@ class WindowsVpnConnection implements VpnConnection {
             error: _l10n().windowsProxyNotSet,
           );
         }
+      } else {
+        _killSwitchHeld = config.killSwitch ?? true;
       }
       await _publishStatus();
       return VpnResult(successful: true);
@@ -134,10 +154,35 @@ class WindowsVpnConnection implements VpnConnection {
     await _restoreProxy();
     try {
       await _service.call('stop');
+      _killSwitchHeld = false;
       await _publishStatus();
       return VpnResult(successful: true);
     } on ServiceUnavailable {
-      // No service, no session: there is nothing left to stop.
+      if (_killSwitchHeld || _guardHeld()) {
+        // The persistent WFP guard outlives the service in the kernel: while
+        // the service cannot be reached to release it, traffic stays blocked.
+        // The ring is the way out: take the guard down with the service's own
+        // emergency command, which asks for the administrator's consent.
+        _killSwitchHeld = true;
+        if (!await _releaseGuard()) {
+          return VpnResult(
+            successful: false,
+            error: _l10n().windowsGuardReleaseFailed,
+          );
+        }
+        _killSwitchHeld = false;
+        _lastStatus = VpnStatus.disconnected;
+        _events.onStatusChanged(
+          VpnStatusMessage(status: VpnStatus.disconnected),
+        );
+        return VpnResult(successful: true);
+      }
+      // No service and no persistent guard: there is nothing left to stop, and
+      // the cubit needs the final disconnected event to leave `disconnecting`.
+      _lastStatus = VpnStatus.disconnected;
+      _events.onStatusChanged(
+        VpnStatusMessage(status: VpnStatus.disconnected),
+      );
       return VpnResult(successful: true);
     } on ServiceException catch (e) {
       return VpnResult(successful: false, error: serviceErrorText(_l10n(), e));
@@ -155,8 +200,20 @@ class WindowsVpnConnection implements VpnConnection {
           error: _l10n().windowsServiceOtherVersion,
         );
       }
-      return _statusOf(result) ?? VpnStatusMessage(status: VpnStatus.disconnected);
+      final status = _statusOf(result);
+      if (status != null) {
+        _syncGuardState(result, status.status);
+        return status;
+      }
+      return VpnStatusMessage(status: VpnStatus.disconnected);
     } on ServiceUnavailable {
+      if (_guardHeld()) {
+        _killSwitchHeld = true;
+        return VpnStatusMessage(
+          status: VpnStatus.blocked,
+          error: _l10n().statusBlockedService,
+        );
+      }
       return VpnStatusMessage(status: VpnStatus.disconnected);
     } on ServiceException {
       return VpnStatusMessage(status: VpnStatus.disconnected);
@@ -238,6 +295,7 @@ class WindowsVpnConnection implements VpnConnection {
       case 'status':
         final status = _statusOf(event.data);
         if (status == null) return;
+        _syncGuardState(event.data, status.status);
         _lastStatus = status.status;
         _events.onStatusChanged(status);
         if (_sessionOver(status.status)) unawaited(_restoreProxy());
@@ -270,9 +328,10 @@ class WindowsVpnConnection implements VpnConnection {
     }
   }
 
-  /// The connection to the service is gone. A session that was up or on its
-  /// way is over with it (the service ends it when it dies); one that was not
-  /// is none of the app's business.
+  /// The connection to the service is gone. Without the persistent guard the
+  /// session died with the service (`error`); with it, traffic stays blocked in
+  /// WFP while the service manager restarts `SlipstreamCore` and restores the
+  /// tunnel (`blocked`).
   void _onLost() {
     final interrupted =
         _lastStatus == VpnStatus.connected ||
@@ -280,9 +339,12 @@ class WindowsVpnConnection implements VpnConnection {
         _lastStatus == VpnStatus.disconnecting ||
         _lastStatus == VpnStatus.blocked;
     if (!interrupted) return;
-    _lastStatus = VpnStatus.error;
+    final held = _killSwitchHeld || _guardHeld();
+    final next = held ? VpnStatus.blocked : VpnStatus.error;
+    _killSwitchHeld = held;
+    _lastStatus = next;
     _events.onStatusChanged(
-      VpnStatusMessage(status: VpnStatus.error, error: _l10n().windowsServiceLost),
+      VpnStatusMessage(status: next, error: _l10n().windowsServiceLost),
     );
     unawaited(_restoreProxy());
   }
@@ -291,6 +353,26 @@ class WindowsVpnConnection implements VpnConnection {
       status == VpnStatus.disconnected ||
       status == VpnStatus.error ||
       status == VpnStatus.blocked;
+
+  void _syncGuardState(Map<String, Object?> data, VpnStatus status) {
+    if (status == VpnStatus.disconnected) {
+      _killSwitchHeld = false;
+      return;
+    }
+    if (data.containsKey('mode')) {
+      _killSwitchHeld =
+          data['mode'] == WindowsConnectionMode.tun.wire &&
+          (data['killSwitch'] == true || status == VpnStatus.blocked);
+      return;
+    }
+    if (data['killSwitch'] case final bool ks) {
+      _killSwitchHeld = ks;
+    } else if (status == VpnStatus.blocked) {
+      _killSwitchHeld = true;
+    } else if (status == VpnStatus.error) {
+      _killSwitchHeld = false;
+    }
+  }
 
   // ---- helpers ----------------------------------------------------------
 
@@ -307,6 +389,7 @@ class WindowsVpnConnection implements VpnConnection {
       final result = await _service.call('status');
       final status = _statusOf(result);
       if (status == null) return;
+      _syncGuardState(result, status.status);
       _lastStatus = status.status;
       _events.onStatusChanged(status);
     } on Object {

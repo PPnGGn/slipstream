@@ -57,7 +57,12 @@ class ServiceClient implements ServiceApi {
         } on FormatException {
           continue; // not ours to understand; the answer is still to come
         }
-        if (message is! ServiceResponse || message.id != id) continue;
+        if (message is! ServiceResponse) continue;
+        // Connection-level refusals (`forbidden`, `too_large`, malformed JSON)
+        // arrive before a request id exists (`"id": null`).
+        if (message.id != id && (message.id != null || message.error == null)) {
+          continue;
+        }
         final error = message.error;
         if (error != null) throw error;
         final result = message.result;

@@ -33,6 +33,7 @@ String serviceErrorText(AppLocalizations l10n, Object error) {
       };
     case ServiceException(:final code, :final message):
       if (code == 'busy') return l10n.windowsBusy;
+      if (code == 'forbidden') return l10n.windowsServiceDenied;
       return message.isNotEmpty ? message : code;
     default:
       return '$error';
