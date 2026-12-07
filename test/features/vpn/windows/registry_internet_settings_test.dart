@@ -69,6 +69,31 @@ void main() {
     expect(settings.read(['ProxyOverride']), {'ProxyOverride': ''});
   });
 
+  group('the restore at the next logon', () {
+    // A key of the test's own: nothing is run at the next logon.
+    late RunOnceLogonRestore logon;
+    late RegistryInternetSettings entries;
+
+    setUp(() {
+      logon = RunOnceLogonRestore(r'C:\x y\slipstream.exe', keyPath: path);
+      entries = RegistryInternetSettings(keyPath: path);
+    });
+
+    test('writes the command and takes it away again', () {
+      logon.arm();
+      expect(entries.read(['SlipstreamRestoreProxy']), {
+        'SlipstreamRestoreProxy': r'"C:\x y\slipstream.exe" --restore-proxy',
+      });
+
+      logon.disarm();
+      expect(entries.read(['SlipstreamRestoreProxy']), isEmpty);
+    });
+
+    test('calling off what was never asked for is fine', () {
+      logon.disarm();
+    });
+  });
+
   group('MachineGuid', () {
     test('the machine has one, in the usual form', () {
       final guid = readMachineGuid();

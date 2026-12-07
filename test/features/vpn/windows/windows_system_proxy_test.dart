@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:slipstream/features/vpn/data/windows/system_proxy.dart';
 import 'package:slipstream/features/vpn/data/windows/windows_system_proxy.dart';
 
 /// The Internet Settings of the user, in memory.
@@ -45,18 +46,77 @@ class FakeBackup implements ProxyBackupStore {
   void clear() => content = null;
 }
 
+class FakeLogon implements LogonRestore {
+  var armed = false;
+  Object? failOnArm;
+
+  @override
+  void arm() {
+    if (failOnArm != null) throw failOnArm!;
+    armed = true;
+  }
+
+  @override
+  void disarm() => armed = false;
+}
+
 void main() {
   late FakeInternetSettings settings;
   late FakeBackup backup;
+  late FakeLogon logon;
   late WindowsSystemProxy proxy;
 
   void build(Map<String, Object> initial) {
     settings = FakeInternetSettings(initial);
     backup = FakeBackup();
-    proxy = WindowsSystemProxy(settings, backup);
+    logon = FakeLogon();
+    proxy = WindowsSystemProxy(settings, backup, logon: logon);
   }
 
   setUp(() => build({}));
+
+  // A reboot takes the app away with the proxy still set: Windows is asked to
+  // run the restore at the next logon for as long as the proxy is ours.
+  group('the restore at the next logon', () {
+    test('is asked for while the proxy is ours', () async {
+      await proxy.apply('127.0.0.1:1', bypassLan: false);
+      expect(logon.armed, isTrue);
+    });
+
+    test('is called off once the settings are back', () async {
+      await proxy.apply('127.0.0.1:1', bypassLan: false);
+      await proxy.restore();
+      expect(logon.armed, isFalse);
+    });
+
+    test('is called off when there is nothing to put back', () async {
+      logon.armed = true;
+      await proxy.restore();
+      expect(logon.armed, isFalse);
+    });
+
+    test('is not left behind when the proxy could not be set', () async {
+      settings.failOnWrite = StateError('access denied');
+      await expectLater(
+        proxy.apply('127.0.0.1:1', bypassLan: false),
+        throwsStateError,
+      );
+      expect(logon.armed, isFalse);
+    });
+
+    test('stays when the settings could not be put back', () async {
+      await proxy.apply('127.0.0.1:1', bypassLan: false);
+      settings.failOnWrite = StateError('access denied');
+      await expectLater(proxy.restore(), throwsStateError);
+      expect(logon.armed, isTrue);
+    });
+
+    test('that cannot be asked for does not stop the connection', () async {
+      logon.failOnArm = StateError('policy forbids it');
+      await proxy.apply('127.0.0.1:1', bypassLan: false);
+      expect(settings.values['ProxyServer'], '127.0.0.1:1');
+    });
+  });
 
   group('apply', () {
     test('turns the proxy on at the address', () async {

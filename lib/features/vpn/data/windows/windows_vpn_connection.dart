@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show BinaryMessenger;
 import 'package:slipstream/features/vpn/data/vpn_api.g.dart';
 import 'package:slipstream/features/vpn/data/windows/pipe_channel.dart';
+import 'package:slipstream/features/vpn/data/windows/restore_proxy_command.dart';
 import 'package:slipstream/features/vpn/data/windows/service_client.dart';
 import 'package:slipstream/features/vpn/data/windows/service_protocol.dart';
 import 'package:slipstream/features/vpn/data/windows/system_proxy.dart';
@@ -264,16 +265,7 @@ class WindowsVpnConnection implements VpnConnection {
   /// the start of the app. A session of the System Proxy mode that still runs
   /// keeps its proxy.
   Future<void> recoverProxy() async {
-    try {
-      final result = await _service.call('status');
-      final state = result['state'];
-      final alive =
-          result['mode'] == WindowsConnectionMode.systemProxy.wire &&
-          (state == 'connected' || state == 'connecting');
-      if (alive) return;
-    } on Object {
-      // The service is not there: no session can be.
-    }
+    if (await systemProxySessionAlive(_service)) return;
     await _restoreProxy();
   }
 
@@ -415,8 +407,14 @@ class WindowsVpnConnection implements VpnConnection {
   }
 
   VpnStatusMessage? _statusOf(Map<String, Object?> data) {
-    final status = VpnStatus.values.asNameMap()[data['state']];
+    var status = VpnStatus.values.asNameMap()[data['state']];
     if (status == null) return null;
+    // A start or a stop that failed with the kill switch's rules still in
+    // place: to the person that is "blocked", the one state whose ring, tray
+    // and Quit offer to turn the VPN off.
+    if (status == VpnStatus.error && data['killSwitch'] == true) {
+      status = VpnStatus.blocked;
+    }
     final error = data['error'];
     final connectedAt = _int(data['connectedAtEpochMs']);
     return VpnStatusMessage(

@@ -47,6 +47,30 @@ void main() {
     expect(count, greaterThanOrEqualTo(4));
   });
 
+  test('uninstall puts the system proxy back, after the service is gone', () {
+    // While the service lives it may hold a System Proxy session, and the
+    // restore leaves a running session its proxy.
+    final iss = read('windows/installer/slipstream.iss');
+    final uninstall = iss.substring(
+      iss.indexOf('procedure CurUninstallStepChanged'),
+    );
+    expect(uninstall, contains('RestoreProxy();'));
+    expect(
+      uninstall.indexOf('RestoreProxy();'),
+      greaterThan(uninstall.indexOf('RemoveService();')),
+    );
+    expect(iss, contains("'--restore-proxy'"));
+  });
+
+  test('the restore run ends before the window and its single instance', () {
+    final main = read('lib/main.dart');
+    expect(main, contains('args.contains(restoreProxyFlag)'));
+    expect(
+      main.indexOf('args.contains(restoreProxyFlag)'),
+      lessThan(main.indexOf('!_isFirstWindowsInstance()')),
+    );
+  });
+
   test('the window never asks for administrator rights', () {
     // Only the service runs elevated; the window stays an ordinary user's.
     final manifest = read('windows/runner/runner.exe.manifest');

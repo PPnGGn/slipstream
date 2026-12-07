@@ -121,6 +121,9 @@ class VpnServiceCubit extends Cubit<VpnState> {
         _pendingServer = null;
         final blockedReason = _blockedReasonBeforeConnect;
         _blockedReasonBeforeConnect = null;
+        // The native side may have reported the block before this answer
+        // arrived: "failed" over it would take away the way out of it.
+        if (state is _Blocked) return;
         if (blockedReason != null) {
           emit(VpnState.blocked(blockedReason));
         } else {

@@ -501,6 +501,21 @@ void main() {
       expect(status.error, l10nEn.statusBlockedService);
     });
 
+    test('a failure that leaves the block up is blocked, not failed', () async {
+      // A start or a stop that failed with the kill switch's rules in place:
+      // only "blocked" offers the way out (the ring, the tray, Quit).
+      service.answers['status'] = (_) => {
+        'apiVersion': 1,
+        'state': 'error',
+        'mode': 'tun',
+        'killSwitch': true,
+        'error': 'the server did not answer',
+      };
+      final status = await connection.getStatus();
+      expect(status.status, VpnStatus.blocked);
+      expect(status.error, 'the server did not answer');
+    });
+
     test('a service of another protocol version is an error', () async {
       service.answers['status'] = (_) => {'apiVersion': 7, 'state': 'disconnected'};
       final status = await connection.getStatus();
@@ -535,6 +550,18 @@ void main() {
       await tick();
       expect(events.statuses.single.status, VpnStatus.error);
       expect(events.statuses.single.error, 'wintun is missing');
+    });
+
+    test('an error that holds the block arrives as blocked', () async {
+      service.emit('status', {
+        'state': 'error',
+        'mode': 'tun',
+        'killSwitch': true,
+        'error': 'the server did not answer',
+      });
+      await tick();
+      expect(events.statuses.single.status, VpnStatus.blocked);
+      expect(events.statuses.single.error, 'the server did not answer');
     });
 
     test('the core\'s words for a dead tunnel come out in the app language', () async {

@@ -109,9 +109,23 @@ var
   code: Integer;
 begin
   // The app hides in the tray when its window is closed, so it has to be ended.
-  // A proxy it leaves behind is put back by the next start of the app.
+  // A proxy it leaves behind is put back by the next start of the app, or by
+  // RestoreProxy when there will be none.
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM ' + AppExeName, '',
     SW_HIDE, ewWaitUntilTerminated, code);
+end;
+
+procedure RestoreProxy();
+var
+  exe: String;
+  code: Integer;
+begin
+  // The app was ended with the system proxy possibly pointing at it. It reaches
+  // the settings of the user the uninstaller runs as: a standard user who typed
+  // another account's password keeps the proxy until it is switched off by hand.
+  exe := ExpandConstant('{app}\') + AppExeName;
+  if FileExists(exe) then
+    Exec(exe, '--restore-proxy', '', SW_HIDE, ewWaitUntilTerminated, code);
 end;
 
 procedure RemoveService();
@@ -154,5 +168,7 @@ begin
   begin
     StopApp();
     RemoveService();
+    // After the service: while it lives, its session keeps the proxy.
+    RestoreProxy();
   end;
 end;

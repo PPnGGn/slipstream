@@ -10,3 +10,11 @@ abstract interface class SystemProxy {
   /// it can be called whenever it is unclear whether a session is still there.
   Future<void> restore();
 }
+
+/// Asks Windows to put the proxy back at the next logon: a reboot takes the app
+/// away while the proxy still points at it, and nobody may start the app again.
+abstract interface class LogonRestore {
+  void arm();
+
+  void disarm();
+}

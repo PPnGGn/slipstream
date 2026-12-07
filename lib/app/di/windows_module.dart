@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:injectable/injectable.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:slipstream/features/vpn/data/windows/registry_internet_settings.dart';
+import 'package:slipstream/features/vpn/data/windows/restore_proxy_command.dart';
 import 'package:slipstream/features/vpn/data/windows/service_client.dart';
 import 'package:slipstream/features/vpn/data/windows/system_proxy.dart';
 import 'package:slipstream/features/vpn/data/windows/win32_pipe.dart';
@@ -23,14 +23,14 @@ abstract class WindowsModule {
   /// found again by the next start.
   @preResolve
   @singleton
-  Future<ProxyBackupStore> get proxyBackupStore async {
-    final dir = await getApplicationSupportDirectory();
-    return FileProxyBackupStore(
-      File('${dir.path}${Platform.pathSeparator}proxy_backup.json'),
-    );
-  }
+  Future<ProxyBackupStore> get proxyBackupStore async =>
+      FileProxyBackupStore(await proxyBackupFile());
 
   @lazySingleton
   SystemProxy systemProxy(InternetSettings settings, ProxyBackupStore backup) =>
-      WindowsSystemProxy(settings, backup);
+      WindowsSystemProxy(
+        settings,
+        backup,
+        logon: RunOnceLogonRestore(Platform.resolvedExecutable),
+      );
 }

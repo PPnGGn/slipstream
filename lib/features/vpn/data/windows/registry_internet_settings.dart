@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:slipstream/core/platform/windows/advapi32.dart';
 import 'package:slipstream/core/platform/windows/wininet.dart';
+import 'package:slipstream/features/vpn/data/windows/restore_proxy_command.dart';
+import 'package:slipstream/features/vpn/data/windows/system_proxy.dart';
 import 'package:slipstream/features/vpn/data/windows/windows_system_proxy.dart';
 
 /// "Internet Settings" of the current user in the registry: where the proxy
@@ -51,6 +53,42 @@ class RegistryInternetSettings implements InternetSettings {
 
   @override
   void notifyChanged() => notifyInternetSettingsChanged();
+}
+
+/// [LogonRestore] by the user's `RunOnce` key: Windows runs the command once at
+/// the next logon, without administrator rights, and removes the entry.
+class RunOnceLogonRestore implements LogonRestore {
+  /// [keyPath] is only different in the tests.
+  RunOnceLogonRestore(
+    this._exe, {
+    this.keyPath = r'Software\Microsoft\Windows\CurrentVersion\RunOnce',
+  });
+
+  static const _name = 'SlipstreamRestoreProxy';
+
+  final String _exe;
+  final String keyPath;
+
+  @override
+  void arm() {
+    final key = RegistryKey.create(RegistryKey.hkcu, keyPath);
+    try {
+      key.setString(_name, restoreProxyCommandLine(_exe));
+    } finally {
+      key.close();
+    }
+  }
+
+  @override
+  void disarm() {
+    final key = RegistryKey.open(RegistryKey.hkcu, keyPath, write: true);
+    if (key == null) return;
+    try {
+      key.delete(_name);
+    } finally {
+      key.close();
+    }
+  }
 }
 
 /// The backup of the proxy settings as a file (it must outlive the app: a

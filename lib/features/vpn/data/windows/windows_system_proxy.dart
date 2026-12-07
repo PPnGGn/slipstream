@@ -58,12 +58,16 @@ const _loopbackOverride = ['localhost', '127.*', '[::1]'];
 /// The settings the user had are written to [_backup] before anything is
 /// changed, and put back by [restore] (when the session ends, when the service
 /// is lost, and at the start of the app after a crash). A setting the user
-/// changed themselves in the meantime is left as they set it.
+/// changed themselves in the meantime is left as they set it. For as long as
+/// the proxy is ours, [LogonRestore] covers the reboot nobody follows with a
+/// start of the app.
 class WindowsSystemProxy implements SystemProxy {
-  WindowsSystemProxy(this._settings, this._backup);
+  WindowsSystemProxy(this._settings, this._backup, {LogonRestore? logon})
+    : _logon = logon;
 
   final InternetSettings _settings;
   final ProxyBackupStore _backup;
+  final LogonRestore? _logon;
 
   @override
   Future<void> apply(String address, {required bool bypassLan}) async {
@@ -85,10 +89,12 @@ class WindowsSystemProxy implements SystemProxy {
     };
 
     _backup.write(_encode(previous: previous, ours: address));
+    // Before the change: a PC that goes down in between has the entry already.
+    _armLogonRestore();
     try {
       _settings.write(ours);
     } on Object {
-      if (existing == null) _backup.clear();
+      if (existing == null) _forget();
       rethrow;
     }
     _settings.notifyChanged();
@@ -98,7 +104,7 @@ class WindowsSystemProxy implements SystemProxy {
   Future<void> restore() async {
     final record = _readBackup();
     if (record == null) {
-      _backup.clear(); // unreadable or absent: either way there is nothing
+      _forget(); // unreadable or absent: either way there is nothing
       return;
     }
 
@@ -111,7 +117,25 @@ class WindowsSystemProxy implements SystemProxy {
       });
       _settings.notifyChanged();
     }
+    _forget();
+  }
+
+  /// Drops what was kept for a restore: there is nothing left to put back.
+  void _forget() {
     _backup.clear();
+    try {
+      _logon?.disarm();
+    } on Object {
+      // An entry left behind finds no backup and changes nothing.
+    }
+  }
+
+  void _armLogonRestore() {
+    try {
+      _logon?.arm();
+    } on Object {
+      // A safety net only: the next start of the app restores as well.
+    }
   }
 
   _Record? _readBackup() {

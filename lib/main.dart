@@ -15,6 +15,7 @@ import 'package:slipstream/features/ping/presentation/ping_auto_runner.dart';
 import 'package:slipstream/features/subscriptions/cubit/subscription_auto_updater.dart';
 import 'package:slipstream/features/subscriptions/data/auto_update/subscription_sync_job.dart';
 import 'package:slipstream/features/subscriptions/data/auto_update/sync_api.g.dart';
+import 'package:slipstream/features/vpn/data/windows/restore_proxy_command.dart';
 
 /// The title of the Windows window. The native runner gives the window the
 /// same one (windows/runner/main.cpp): a second start finds the first by it.
@@ -28,8 +29,18 @@ bool _isFirstWindowsInstance() {
   return false;
 }
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Windows, `--restore-proxy` (the logon after a reboot, the uninstaller):
+  // no frame is drawn, so the window of the runner never shows.
+  if (Platform.isWindows && args.contains(restoreProxyFlag)) {
+    try {
+      await runRestoreProxyCommand().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('Restoring the system proxy failed: $e');
+    }
+    exit(0);
+  }
   if (Platform.isWindows && !_isFirstWindowsInstance()) exit(0);
   await configureDependencies();
   getIt<GeoUpdateService>().init();

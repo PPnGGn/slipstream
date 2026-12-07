@@ -23,7 +23,8 @@ bool windowsGuardHeld() {
 /// Takes the guard down by running `slipstream-service.exe release` elevated.
 ///
 /// The command asks for the administrator's consent (UAC) and removes the guard
-/// and the kept session. Returns whether it ran: a cancelled prompt is a no.
+/// and the kept session. Returns whether it did: a cancelled prompt and a
+/// `release` that failed are a no.
 Future<bool> releaseWindowsGuard() async {
   final exe = _serviceExe();
   if (exe == null) return false;
@@ -35,14 +36,25 @@ Future<bool> releaseWindowsGuard() async {
         '-WindowStyle',
         'Hidden',
         '-Command',
-        "Start-Process -FilePath '${exe.replaceAll("'", "''")}' "
-            "-ArgumentList 'release' -Verb RunAs -Wait",
+        releaseScript(exe),
       ],
     ).timeout(const Duration(minutes: 2));
     return result.exitCode == 0;
   } on Object {
     return false;
   }
+}
+
+/// The PowerShell that runs `release` and ends with its exit code.
+/// `Start-Process` is what can ask for elevation, and without `-PassThru` it
+/// says nothing about how the program ended. [elevate] is off only in the
+/// tests, which must not raise a UAC prompt.
+String releaseScript(String exe, {bool elevate = true}) {
+  final path = exe.replaceAll("'", "''");
+  final verb = elevate ? ' -Verb RunAs' : '';
+  return "try { \$p = Start-Process -FilePath '$path' -ArgumentList 'release'"
+      '$verb -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop; '
+      'exit \$p.ExitCode } catch { exit 1 }';
 }
 
 /// The path of the service program: the one its registry key names, or the one

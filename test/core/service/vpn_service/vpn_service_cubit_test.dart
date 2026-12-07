@@ -33,10 +33,14 @@ class _FakeRepository extends Fake implements VpnRepository {
   @override
   Future<VpnStatusMessage> getStatus() => onGetStatus();
 
+  /// What start answers; a test swaps it to fail, or to let the native side
+  /// speak before the answer arrives.
+  Future<Result<void>> Function() onStart = () async => const Success(null);
+
   @override
-  Future<Result<void>> start(VpnServer server) async {
+  Future<Result<void>> start(VpnServer server) {
     startCalls++;
-    return const Success(null);
+    return onStart();
   }
 
   Result<void> stopResult = const Success(null);
@@ -232,6 +236,38 @@ void main() {
       await cubit.disconnect();
 
       expect(cubit.state, const VpnState.blocked('Service is restarting'));
+    });
+
+    // On Windows the "blocked" event and the answer to start travel on two
+    // connections of the pipe, so the event can win the race.
+    Future<Result<void>> blockedThenFailure() async {
+      await native(VpnStatus.blocked, error: 'the server did not answer');
+      return const Failure('start failed');
+    }
+
+    test('a failed start does not paint over the block reported meanwhile', () async {
+      repository.onStart = blockedThenFailure;
+
+      await cubit.connect(amsterdam);
+
+      expect(
+        cubit.state,
+        const VpnState.blocked('the server did not answer'),
+      );
+      await cubit.toggle(amsterdam);
+      expect(repository.stopCalls, 1);
+    });
+
+    test('nor does a failed reconnect from the block', () async {
+      await native(VpnStatus.blocked, error: 'Connection lost');
+      repository.onStart = blockedThenFailure;
+
+      await cubit.connect(amsterdam);
+
+      expect(
+        cubit.state,
+        const VpnState.blocked('the server did not answer'),
+      );
     });
 
     test('a working tunnel after blocked is connected', () async {
