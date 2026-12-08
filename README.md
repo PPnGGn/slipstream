@@ -25,6 +25,14 @@ Which transports each parser accepts is decided in `lib/features/subscriptions/d
 - Direct share links of the protocols above
 - Raw Xray JSON configs
 
+> **A downloaded subscription never goes into this repository.** It is not "just
+> a test file": it contains working servers, user UUIDs and proxy logins, and a
+> public repository keeps it in the history, in every tag and in every release
+> source archive — deleting the file later does not remove it. Run `make hooks`
+> once per clone: the pre-commit hook and the `secrets` CI job refuse such a
+> file, a share link and a credential (`tool/secrets_scan.py`). Use
+> `make secrets-history` to audit what is already committed.
+
 ## Features
 
 - Add, refresh, and remove subscriptions

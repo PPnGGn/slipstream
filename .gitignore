@@ -3,8 +3,8 @@ plan/
 *.class
 *.log
 *.pyc
+__pycache__/
 *.swp
-tmp_*.json
 .DS_Store
 .atom/
 .build/
@@ -59,6 +59,20 @@ app.*.map.json
 # Release signing
 slipstream-release.jks
 key.properties
+
+# Downloaded subscriptions and client configs: they are working servers with
+# live credentials, and a public repository keeps them in the history, in every
+# tag and in every release source archive. `make secrets` enforces the list (see
+# tool/secrets_scan.py).
+tmp_*.json
+sub_*.json
+*_sub*.json
+subscription*.json
+*.ovpn
+wg*.conf
+*.mobileconfig
+.env
+.env.*
 
 # Native tunnel core (gomobile); build via `make build-core-android` / `make build-core-ios`
 android/app/libs/slipstreamcore.aar

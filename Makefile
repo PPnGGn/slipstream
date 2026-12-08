@@ -140,3 +140,22 @@ build-core-ios:
 	rm -rf ios/Frameworks/slipstreamcore.xcframework
 	mkdir -p ios/Frameworks
 	cp -R ../slipstream-core/slipstreamcore-ios.xcframework ios/Frameworks/slipstreamcore.xcframework
+
+
+# A downloaded subscription is a set of working servers with live credentials.
+# Committed once, it stays in the history, in every tag and in every release
+# source archive, and deleting the file later does not remove it. `make secrets`
+# checks the tracked files, `make hooks` wires the same scan into git so it runs
+# before every commit, `make secrets-history` audits what is already committed.
+secrets:
+	python3 tool/secrets_scan.py --tree
+
+secrets-history:
+	python3 tool/secrets_scan.py --history
+
+secrets-test:
+	python3 -m unittest discover -s tool/tests -p 'test_*.py'
+
+hooks:
+	git config core.hooksPath .githooks
+	@echo "pre-commit hook enabled: .githooks/pre-commit"

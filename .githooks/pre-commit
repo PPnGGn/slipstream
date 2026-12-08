@@ -1,0 +1,21 @@
+#!/bin/sh
+# A downloaded subscription or a credential must never enter this public
+# repository: it stays in the history, in every tag and in every release source
+# archive, and deleting the file later does not remove it. See
+# tool/secrets_scan.py for why and for what is being detected.
+#
+# Enabled once per clone with `make hooks` (a git config, not a file in .git).
+# A deliberate fixture is kept by marking its line `secrets-scan: allow`.
+# One-off bypass: `git commit --no-verify`.
+set -e
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+scan="$root/tool/secrets_scan.py"
+[ -f "$scan" ] || exit 0
+
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "pre-commit: python3 not found, the secrets scan did not run" >&2
+    exit 0
+fi
+
+exec python3 "$scan" --staged
